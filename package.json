@@ -1,0 +1,14 @@
+{
+  "name": "linelens",
+  "version": "1.0.0",
+  "description": "OEE and downtime analytics for small factories",
+  "main": "backend/server.js",
+  "scripts": {
+    "start": "node backend/server.js",
+    "dev": "node backend/server.js",
+    "test": "node --test backend/test/api.test.js"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": { "express": "^4.21.2" },
+  "license": "MIT"
+}

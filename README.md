@@ -5,6 +5,7 @@
 
 ## Problem
 Small manufacturers cannot see how much paid machine time becomes good product. Records sit in notebooks and spreadsheets, and the standard measure, **OEE (Overall Equipment Effectiveness)**, usually needs software built for large plants. Owners guess which fix to fund first.
+The product is designed around the decision this creates: identify which losses (stops, slow running, or rejects) are wasting planned production time, then prioritize a practical improvement.
 
 ## Solution
 LineLens turns plain shift records into answers to two questions: **where do our hours go?** and **which fix pays most?**
@@ -50,7 +51,8 @@ CSV header: `date,machine,shift,planned_min,units,rejects,ideal_cycle_sec,stops`
 - Strict Content-Security-Policy (no inline scripts), `nosniff`, frame denial, no referrer.
 - Input validation on server and browser; request size cap; row cap; per-IP rate limit; workspace ids are validated hex.
 - All rendered text is HTML-escaped; CSV export neutralises formula injection.
-- Automated tests: `npm test` (OEE maths, validation, CRUD, summary, workspace isolation). Browser self-tests: open `/#test` and read the console.
+- Keyboard users can skip to the main content and navigate the section tabs with arrow keys, Home, and End. The data table has scoped column headers, and updates are announced through a live status message.
+- Automated tests: `npm test` (OEE maths, date and input validation, accessible page landmarks, CRUD, summary, workspace isolation). Browser self-tests: open `/#test` and read the console.
 
 ## Run locally
 ```

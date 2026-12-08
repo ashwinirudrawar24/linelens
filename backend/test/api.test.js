@@ -10,12 +10,14 @@ test.after(()=>srv.close());
 
 test("OEE maths: 79.2% and A x P x Q equals OEE",()=>{const c=calc([makeRow(row).r]);assert.ok(Math.abs(c.oee-.7917)<.001);assert.ok(Math.abs(c.A*c.P*c.Q-c.oee)<1e-9)});
 test("validation refuses rejects above units",()=>assert.ok(makeRow({...row,rej:999}).e));
+test("validation rejects impossible calendar dates",()=>assert.ok(makeRow({...row,date:"2026-02-31"}).e));
 test("stops parse into minutes",()=>assert.equal(parseStops("A:25; B:15").down,40));
 test("health check",async()=>assert.equal((await fetch(base+"/api/health")).status,200));
-test("serves the frontend entrypoint",async()=>{const r=await fetch(base+"/");assert.equal(r.status,200);assert.match(r.headers.get("content-type")||"",/text\/html/);assert.match(await r.text(),/LineLens/)});
+test("serves accessible frontend landmarks",async()=>{const r=await fetch(base+"/");assert.equal(r.status,200);assert.match(r.headers.get("content-type")||"",/text\/html/);const html=await r.text();assert.match(html,/<h1[^>]*class="logo"/);assert.match(html,/<a class="skip-link" href="#main">/);assert.match(html,/<main id="main"/);assert.equal((html.match(/role="tabpanel"/g)||[]).length,3)});
 test("workspace header is required",async()=>assert.equal((await fetch(base+"/api/shifts")).status,400));
 test("create, list, summarise, delete",async()=>{
  let r=await post(row);assert.equal(r.status,201);const {row:made}=await r.json();
+ assert.match(made.id,/^[a-z0-9]{6,20}$/);
  assert.equal((await (await fetch(base+"/api/shifts",{headers:H})).json()).rows.length,1);
  const s=await (await fetch(base+"/api/summary",{headers:H})).json();assert.ok(Math.abs(s.oee-.7917)<.001);assert.equal(s.topStops[0].reason,"Breakdown");
  assert.equal((await fetch(base+"/api/shifts/"+made.id,{method:"DELETE",headers:H})).status,204);

@@ -21,7 +21,8 @@ async function sync(fn){if(!online)return;try{await fn()}catch(e){say("Saved in 
 /* ---------- logic ---------- */
 function parseStops(s){const list=String(s||"").split(/[;,]/).map(x=>x.trim()).filter(Boolean).map(x=>{const i=x.lastIndexOf(":");return{r:(i>0?x.slice(0,i).trim():"Other").slice(0,30),m:Math.round(+(i>0?x.slice(i+1):x)||0)}}).filter(x=>x.m>0);return{list,down:list.reduce((a,x)=>a+x.m,0)}}
 function makeRow(o){const date=String(o.date||"").trim(),machine=String(o.machine||"").trim().slice(0,30),shift=String(o.shift||"A").trim().slice(0,10)||"A",planned=+o.planned,units=+o.units,rej=+o.rej||0,cycle=+o.cycle,s=parseStops(o.stops);
- if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||isNaN(Date.parse(date)))return{e:"Date must look like 2026-01-31."};
+ const parsedDate=/^\d{4}-\d{2}-\d{2}$/.test(date)?new Date(date+"T00:00:00Z"):null;
+ if(!parsedDate||Number.isNaN(parsedDate.getTime())||parsedDate.toISOString().slice(0,10)!==date)return{e:"Date must be a real date in YYYY-MM-DD format."};
  if(!machine)return{e:"Machine name is required."};
  if(!(planned>0&&planned<=1440))return{e:"Planned minutes must be between 1 and 1440."};
  if(!(Number.isFinite(units)&&units>=0&&units<=1e7))return{e:"Units made must be between 0 and 10,000,000."};
@@ -42,7 +43,7 @@ const weak=k=>{const g=[["Availability",k.A*100-BM.A],["Performance",k.P*100-BM.
 const proj=(c,w)=>{const gm=c.p-c.d*(1-w.d/100)-c.sl*(1-w.s/100)-c.ql*(1-w.q/100);return{oee:gm/c.p,dg:gm-c.gm}};
 
 /* ---------- views ---------- */
-const empty=()=>`<div class="box"><h2>No shift data yet</h2><p>Load a sample factory to explore LineLens, or add your own shifts in the Data tab.</p><button class="btn demo">Load demo data</button></div>`;
+const empty=()=>`<div class="box"><h2>Find where paid machine time is lost</h2><p>Small factories often track output in notebooks and spreadsheets, making it hard to see how much planned time becomes good product. LineLens turns shift records into OEE, highlights the biggest losses, and helps you decide what to improve first.</p><p>Add your shift data or load a sample factory to see the analysis.</p><button class="btn demo">Load demo data</button></div>`;
 const bindEmpty=()=>{const b=$("#p-"+tab+" .demo");if(b)b.onclick=()=>{const d=demo();S.rows=S.rows.concat(d).slice(-MAX);save();show(tab);sync(()=>api("/shifts/bulk",{method:"POST",body:JSON.stringify({rows:d})}))}};
 function wf(c){const B=[["Planned time",c.p,c.p,0,"#27384A"],["Stops",c.d,c.p,c.p-c.d,"#D03636"],["Slow running",c.sl,c.p-c.d,c.p-c.d-c.sl,"#E3A100"],["Rejects",c.ql,c.p-c.d-c.sl,c.gm,"#9A5BC4"],["Fully productive",c.gm,c.gm,0,"#1B8F52"]],y=v=>190-170*v/c.p;
  let s=`<svg viewBox="0 0 640 240" role="img" aria-label="Where planned time goes: ${tm(c.d)} stops, ${tm(c.sl)} slow running, ${tm(c.ql)} rejects, ${tm(c.gm)} fully productive">`;
@@ -68,9 +69,9 @@ function wres(){const r=view(),c=calc(r),n=days(r),p=proj(c,W),u=dg=>Math.round(
  $("#wres").innerHTML=`<div class="box"><div class="big tg">${pc(p.oee)}</div><p><strong>Projected OEE</strong>, up from ${pc(c.oee)} (+${((p.oee-c.oee)*100).toFixed(1)} points)</p><p>About <strong>${n0(u(p.dg))}</strong> more good units and <strong>₹${n0(u(p.dg)*W.p)}</strong> more profit per 30 days, based on ${n} days of data.</p></div>
  <div class="box"><h3>Which fix pays most per 10% cut</h3><ul>${lv.map(x=>`<li>Cutting ${x.k} by 10%: +${x.pts.toFixed(1)} points, about ₹${n0(u(x.dg)*W.p)} per 30 days</li>`).join("")}</ul></div>`}
 function what(){const c=calc(view()),el=$("#p-what");if(!c){el.innerHTML=empty();bindEmpty();return}
- const sl=(k,l)=>`<label>${l}: <strong id="o${k}">${W[k]}%</strong><input type="range" min="0" max="90" step="5" value="${W[k]}" data-k="${k}"></label>`;
+ const sl=(k,l)=>`<label for="w${k}">${l}: <output id="o${k}" for="w${k}">${W[k]}%</output><input id="w${k}" type="range" min="0" max="90" step="5" value="${W[k]}" aria-valuetext="${W[k]} percent" data-k="${k}"></label>`;
  el.innerHTML=`<h2>What if we fixed it?</h2><p class="mute">Cut each loss and see the effect. Planned time stays the same.</p><div class="cols"><div class="box">${sl("d","Cut stop time")}${sl("s","Cut slow running")}${sl("q","Cut rejects")}<label>Profit per good unit (₹)<input type="number" id="pf" min="0" max="100000" value="${W.p}"></label></div><div id="wres"></div></div>`;
- el.oninput=e=>{const k=e.target.dataset.k;if(k){W[k]=+e.target.value;$("#o"+k).textContent=W[k]+"%"}else if(e.target.id==="pf")W.p=Math.max(0,+e.target.value||0);wres()};wres()}
+ el.oninput=e=>{const k=e.target.dataset.k;if(k){W[k]=+e.target.value;$("#o"+k).value=W[k]+"%";e.target.setAttribute("aria-valuetext",W[k]+" percent")}else if(e.target.id==="pf")W.p=Math.max(0,+e.target.value||0);wres()};wres()}
 
 /* ---------- data tab ---------- */
 function importCSV(text){const t=parseCSV(text.replace(/^\uFEFF/,"")),h=(t[0]||[]).map(x=>x.trim().toLowerCase()),ix=k=>h.indexOf(k),miss=["date","machine","planned_min","units","ideal_cycle_sec"].filter(k=>ix(k)<0),o={n:0,bad:0,msgs:[]};
@@ -89,11 +90,11 @@ function demo(){let a=11;const R=()=>{let t=a+=0x6D2B79F5;t=Math.imul(t^t>>>15,t
 function data(){const ms=[...new Set(S.rows.map(r=>r.machine))],rs=[...S.rows].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,20),el=$("#p-data");
  el.innerHTML=`<h2>Shift data</h2><p class="mute">One row per machine per shift. ${online?"Saved to the server and cached in this browser.":"Server not reachable, so data stays in this browser only."}</p>
  <div class="row"><button class="btn" id="bD">Load demo data</button><button class="btn alt" id="bI">Import CSV</button><input type="file" id="fI" accept=".csv,text/csv" hidden><button class="btn alt" id="bE">Export CSV</button><button class="btn alt" id="bC">Clear all</button></div>
- <p id="msg" role="status"></p>
+ <p id="msg" role="status" aria-live="polite" aria-atomic="true"></p>
  <form class="box" id="frm"><h3>Add a shift</h3><div class="row"><label>Date<input type="date" name="date" value="${new Date().toLocaleDateString("sv-SE")}" required></label><label>Machine<input name="machine" list="ml" maxlength="30" required></label><datalist id="ml">${ms.map(m=>`<option value="${esc(m)}">`).join("")}</datalist><label>Shift<select name="shift"><option>A</option><option>B</option><option>C</option></select></label></div>
  <div class="row"><label>Planned minutes<input type="number" name="planned" value="480" min="1" max="1440" required></label><label>Units made<input type="number" name="units" min="0" required></label><label>Rejects<input type="number" name="rej" min="0" value="0"></label><label>Ideal seconds per unit<input type="number" name="cycle" min="0.1" step="0.1" required></label></div>
  <div class="row"><label>Stops, as reason:minutes<input name="stops" placeholder="Breakdown:25; Changeover:15"></label><button class="btn">Add shift</button></div></form>
- <div class="box" style="overflow-x:auto"><h3>Latest ${rs.length} of ${S.rows.length} shifts</h3><table><tr><th>Date</th><th>Machine</th><th>Shift</th><th class="n">Units</th><th class="n">Rejects</th><th class="n">Stops (min)</th><th></th></tr>${rs.map(r=>`<tr><td>${esc(r.date)}</td><td>${esc(r.machine)}</td><td>${esc(r.shift)}</td><td class="n">${n0(r.units)}</td><td class="n">${n0(r.rej)}</td><td class="n">${n0(r.down)}</td><td><button class="btn alt" data-del="${esc(r.id)}" aria-label="Delete ${esc(r.machine)} ${esc(r.date)}">Delete</button></td></tr>`).join("")}</table></div>`;
+ <div class="box" style="overflow-x:auto"><h3>Latest ${rs.length} of ${S.rows.length} shifts</h3><table><thead><tr><th scope="col">Date</th><th scope="col">Machine</th><th scope="col">Shift</th><th class="n" scope="col">Units</th><th class="n" scope="col">Rejects</th><th class="n" scope="col">Stops (min)</th><th scope="col">Actions</th></tr></thead><tbody>${rs.map(r=>`<tr><td>${esc(r.date)}</td><td>${esc(r.machine)}</td><td>${esc(r.shift)}</td><td class="n">${n0(r.units)}</td><td class="n">${n0(r.rej)}</td><td class="n">${n0(r.down)}</td><td><button class="btn alt" data-del="${esc(r.id)}" aria-label="Delete ${esc(r.machine)} ${esc(r.date)}">Delete</button></td></tr>`).join("")}</tbody></table></div>`;
  $("#bD").onclick=()=>{if(!S.rows.length||confirm("Add demo data to your existing rows?")){const d=demo();S.rows=S.rows.concat(d).slice(-MAX);save();data();sync(()=>api("/shifts/bulk",{method:"POST",body:JSON.stringify({rows:d})}));say("Added demo data: 4 machines, 21 days, 2 shifts a day.")}};
  $("#bI").onclick=()=>$("#fI").click();
  $("#fI").onchange=e=>{const f=e.target.files[0];if(!f)return;if(f.size>1e6)return say("File is over 1 MB. Split it and import in parts.");const rd=new FileReader();rd.onload=()=>{const had=new Set(S.rows.map(r=>r.id)),x=importCSV(String(rd.result));S.rows.sort(byDate);save();data();const fresh=S.rows.filter(r=>!had.has(r.id));sync(()=>api("/shifts/bulk",{method:"POST",body:JSON.stringify({rows:fresh})}));say(`Imported ${x.n} rows, skipped ${x.bad}. ${x.msgs.join(" ")}`)};rd.readAsText(f)};
@@ -107,14 +108,22 @@ const T=[["over","Overview",over],["what","What-if",what],["data","Data",data]],
 function filt(){const ms=[...new Set(S.rows.map(r=>r.machine))].sort();if(F.m!=="All"&&!ms.includes(F.m))F.m="All";
  $("#flt").innerHTML=`<label>Machine<select id="fm"><option>All</option>${ms.map(m=>`<option${m===F.m?" selected":""}>${esc(m)}</option>`).join("")}</select></label><label>Period<select id="fd">${[[7,"Last 7 days"],[30,"Last 30 days"],["all","All data"]].map(([v,l])=>`<option value="${v}"${String(v)===String(F.d)?" selected":""}>${l}</option>`).join("")}</select></label>`;
  $("#fm").onchange=e=>{F.m=e.target.value;cur()};$("#fd").onchange=e=>{F.d=e.target.value==="all"?"all":+e.target.value;cur()}}
-function show(id){tab=id;T.forEach(t=>$("#p-"+t[0]).hidden=t[0]!==id);$("#flt").hidden=id==="data";
- $("#tabs").innerHTML=T.map(t=>`<button role="tab" aria-selected="${t[0]===id}" data-t="${t[0]}">${t[1]}</button>`).join("");if(id!=="data")filt();cur()}
-$("#tabs").onclick=e=>{const b=e.target.closest("[data-t]");if(b)show(b.dataset.t)};
+function show(id,focusTab=false){tab=id;T.forEach(t=>$("#p-"+t[0]).hidden=t[0]!==id);$("#flt").hidden=id==="data";
+ $("#tabs").innerHTML=T.map(t=>`<button id="tab-${t[0]}" role="tab" aria-selected="${t[0]===id}" aria-controls="p-${t[0]}" tabindex="${t[0]===id?0:-1}" data-t="${t[0]}">${t[1]}</button>`).join("");if(id!=="data")filt();cur();if(focusTab)$("#tab-"+id).focus()}
+$("#tabs").onclick=e=>{const b=e.target.closest("[data-t]");if(b)show(b.dataset.t,true)};
+$("#tabs").onkeydown=e=>{const i=T.findIndex(t=>t[0]===tab);let next;
+ if(e.key==="ArrowRight")next=(i+1)%T.length;
+ else if(e.key==="ArrowLeft")next=(i-1+T.length)%T.length;
+ else if(e.key==="Home")next=0;
+ else if(e.key==="End")next=T.length-1;
+ else return;
+ e.preventDefault();show(T[next][0],true)};
 
 /* ---------- self-tests: open index.html#test and read the console ---------- */
 function selfTest(){const t=(n,ok)=>console[ok?"log":"error"]((ok?"PASS ":"FAIL ")+n);
  const o=makeRow({date:"2026-01-05",machine:"M1",shift:"A",planned:480,units:400,rej:20,cycle:60,stops:"Breakdown:60"}).r,c=calc([o]);
  t("OEE is 79.2%",Math.abs(c.oee-.7917)<.001);t("A x P x Q equals OEE",Math.abs(c.A*c.P*c.Q-c.oee)<1e-9);
+ t("impossible calendar date refused",!!makeRow({...o,date:"2026-02-31"}).e);
  t("rejects above units refused",!!makeRow({date:"2026-01-05",machine:"M1",planned:480,units:5,rej:9,cycle:1}).e);
  t("stops parse",parseStops("Breakdown:25; Setup:15").down===40);t("csv quotes",parseCSV('a,"b,c"\n1,2')[0][1]==="b,c");t("escape",esc("<i>")==="&lt;i&gt;")}
 if(location.hash==="#test")selfTest();

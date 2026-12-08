@@ -11,12 +11,13 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><div class="logo">Line<i>Lens</i></div><nav id="tabs" role="tablist" aria-label="Sections"></nav></header>
-<main>
+<a class="skip-link" href="#main">Skip to main content</a>
+<header><h1 class="logo">Line<i>Lens</i></h1><nav id="tabs" role="tablist" aria-label="Main sections"></nav></header>
+<main id="main" tabindex="-1">
 <div class="row" id="flt"></div>
-<section id="p-over"></section>
-<section id="p-what" hidden></section>
-<section id="p-data" hidden></section>
+<section id="p-over" role="tabpanel" aria-labelledby="tab-over" tabindex="0"></section>
+<section id="p-what" role="tabpanel" aria-labelledby="tab-what" tabindex="0" hidden></section>
+<section id="p-data" role="tabpanel" aria-labelledby="tab-data" tabindex="0" hidden></section>
 </main>
 <script src="app.js"></script>
 </body>

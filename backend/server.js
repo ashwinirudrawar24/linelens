@@ -17,7 +17,7 @@ function add(w,inp){const rows=load(w),have=new Set(rows.map(r=>r.id)),added=[],
   o=o&&typeof o==="object"?o:{};
   const m=makeRow({...o,stops:Array.isArray(o.stops)?o.stops.map(s=>`${s&&s.r}:${s&&s.m}`).join("; "):o.stops});
   if(m.e)return errors.length<5&&errors.push(`Row ${i+1}: ${m.e}`);
-  if(/^[a-z0-9]{6,20}$/.test(String(o.id))&&!have.has(o.id))m.r.id=o.id;
+  if(typeof o.id==="string"&&/^[a-z0-9]{6,20}$/.test(o.id)&&!have.has(o.id))m.r.id=o.id;
   rows.push(m.r);have.add(m.r.id);added.push(m.r)});
  if(added.length){rows.sort((a,b)=>a.date.localeCompare(b.date));store(w,rows)}
  return{added,errors}}
